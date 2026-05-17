@@ -9,10 +9,12 @@ import {
   replaceText,
   type PromptHost,
 } from './dom';
+import { FindingHighlighter } from './highlight';
 import {
   DEFAULT_MODE,
   flashRedactToast,
   getState,
+  onAllowlistChange,
   requestSendDecision,
   setState,
   type InterventionMode,
@@ -68,17 +70,33 @@ export function makeContentMain(adapter: SiteAdapter) {
     });
     ui.mount();
 
+    // ---------- Highlighter (inline overlay) ----------
+    const highlighter = new FindingHighlighter();
+
     // ---------- Scan ----------
+    let lastScannedText = '';
     const runScan = (text: string) => {
-      if (!getState().enabled) return;
-      const findings = scanText(text);
+      lastScannedText = text;
+      if (!getState().enabled) {
+        highlighter.update([]);
+        return;
+      }
+      const all = scanText(text);
+      const { allowlist } = getState();
+      const findings = all.filter((f) => !allowlist.has(f.match));
       setState({
         findings,
         inputLength: text.length,
         status:
           text.trim().length === 0 ? 'idle' : findings.length > 0 ? 'findings' : 'clean',
       });
+      highlighter.update(findings);
     };
+
+    // Re-scan whenever the user adds something to the allowlist.
+    const stopAllowlistWatch = onAllowlistChange(() => {
+      if (lastScannedText) runScan(lastScannedText);
+    });
 
     // ---------- Send interception ----------
     let bypassNextSubmit = false;
@@ -116,7 +134,7 @@ export function makeContentMain(adapter: SiteAdapter) {
         return;
       }
 
-      const decision = await requestSendDecision(findings);
+      const decision = await requestSendDecision(findings, text);
       if (decision === 'cancel') {
         setState({ status: 'blocked' });
         return;
@@ -188,9 +206,11 @@ export function makeContentMain(adapter: SiteAdapter) {
       detachFns.clear();
       lastHost = host;
       if (!host) {
+        highlighter.detach();
         setState({ status: 'idle', findings: [], inputLength: 0 });
         return;
       }
+      highlighter.attach(host);
 
       const scanLater = () => {
         queueMicrotask(() => runScan(readText(host.input, adapter)));
@@ -217,11 +237,13 @@ export function makeContentMain(adapter: SiteAdapter) {
 
     ctx.onInvalidated(() => {
       stopHostWatcher();
+      stopAllowlistWatch();
       for (const fn of detachFns) fn();
       document.removeEventListener('click', onDocClick, { capture: true } as never);
       document.removeEventListener('pointerdown', onDocPointerDown, { capture: true } as never);
       document.removeEventListener('keydown', onDocKeyDown, { capture: true } as never);
       browser.storage.onChanged.removeListener(onStorageChange);
+      highlighter.detach();
       ui.remove();
     });
   };

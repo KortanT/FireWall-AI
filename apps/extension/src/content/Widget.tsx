@@ -1,5 +1,7 @@
+import { redactText, type Finding } from '@promptshield/detectors';
 import { useSyncExternalStore } from 'react';
 import {
+  allowlistAdd,
   getState,
   resolveSendDecision,
   setState,
@@ -31,21 +33,16 @@ function ShieldIcon({ size = 16 }: { size?: number }) {
 function WarnIcon({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M12 3l10 17H2L12 3z"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
+      <path d="M12 3l10 17H2L12 3z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <path d="M12 10v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       <circle cx="12" cy="18" r="1" fill="currentColor" />
     </svg>
   );
 }
 
-function CloseIcon() {
+function CloseIcon({ size = 14 }: { size?: number }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M6 6l12 12M18 6L6 18"
         stroke="currentColor"
@@ -76,7 +73,13 @@ function statusLabel(state: ShieldState): string {
   }
 }
 
-function FindingRow({ finding }: { finding: ShieldState['findings'][number] }) {
+function FindingRow({
+  finding,
+  showIgnore = true,
+}: {
+  finding: Finding;
+  showIgnore?: boolean;
+}) {
   return (
     <div className="ps-finding" data-severity={finding.severity}>
       <div className="ps-finding-body">
@@ -85,11 +88,30 @@ function FindingRow({ finding }: { finding: ShieldState['findings'][number] }) {
           {maskPreview(finding.match)}
         </span>
       </div>
+      {showIgnore && (
+        <button
+          type="button"
+          className="ps-finding-ignore"
+          onClick={(e) => {
+            e.stopPropagation();
+            allowlistAdd(finding.match);
+          }}
+          title="Mark as false positive for this session"
+          aria-label="Ignore this finding"
+        >
+          <CloseIcon size={12} />
+        </button>
+      )}
     </div>
   );
 }
 
 function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) {
+  const grouped = state.findings.reduce<Record<string, Finding[]>>((acc, f) => {
+    (acc[f.category] ??= []).push(f);
+    return acc;
+  }, {});
+
   return (
     <div className="ps-panel" role="dialog" aria-label="PromptShield findings">
       <div className="ps-panel-header">
@@ -109,12 +131,24 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
       <div className="ps-panel-body">
         {state.findings.length === 0 ? (
           <div className="ps-empty">
+            <div className="ps-empty-icon">
+              <ShieldIcon size={22} />
+            </div>
             <div className="ps-empty-title">Looks clean</div>
-            <div className="ps-empty-sub">No secrets or PII detected in your prompt.</div>
+            <div className="ps-empty-sub">
+              No secrets or PII detected in your prompt. Keep going.
+            </div>
           </div>
         ) : (
-          state.findings.map((f) => (
-            <FindingRow key={`${f.detectorId}-${f.start}`} finding={f} />
+          Object.entries(grouped).map(([category, items]) => (
+            <div key={category} className="ps-category">
+              <div className="ps-category-label">
+                {category} · {items.length}
+              </div>
+              {items.map((f) => (
+                <FindingRow key={`${f.detectorId}-${f.start}-${f.match}`} finding={f} />
+              ))}
+            </div>
           ))
         )}
       </div>
@@ -125,17 +159,40 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
   );
 }
 
-interface ModalProps {
-  findings: ShieldState['findings'];
-  mode: InterventionMode;
+function DiffPreview({ before, after }: { before: string; after: string }) {
+  return (
+    <div className="ps-diff" aria-label="Redaction preview">
+      <div className="ps-diff-row">
+        <span className="ps-diff-tag ps-diff-tag-before">Before</span>
+        <pre className="ps-diff-text ps-diff-text-before">{truncate(before, 360)}</pre>
+      </div>
+      <div className="ps-diff-row">
+        <span className="ps-diff-tag ps-diff-tag-after">After</span>
+        <pre className="ps-diff-text ps-diff-text-after">{truncate(after, 360)}</pre>
+      </div>
+    </div>
+  );
 }
 
-function SendWarningModal({ findings, mode }: ModalProps) {
+function truncate(s: string, max: number): string {
+  if (s.length <= max) return s;
+  return `${s.slice(0, max)}… (+${s.length - max} chars)`;
+}
+
+interface ModalProps {
+  findings: Finding[];
+  mode: InterventionMode;
+  promptText: string;
+}
+
+function SendWarningModal({ findings, mode, promptText }: ModalProps) {
   const allowBypass = mode !== 'block';
   const subline =
     mode === 'block'
-      ? 'Block mode is on, so this prompt cannot be sent until the listed items are removed.'
+      ? 'Block mode is on. Remove the listed items or ignore them individually to send.'
       : `PromptShield found ${findings.length} item${findings.length === 1 ? '' : 's'} that the AI provider will see if you continue.`;
+
+  const redacted = redactText(promptText, findings);
 
   return (
     <div
@@ -159,16 +216,20 @@ function SendWarningModal({ findings, mode }: ModalProps) {
           </div>
         </div>
         <div className="ps-modal-body">
+          <div className="ps-modal-section-label">Detected</div>
           {findings.map((f) => (
-            <FindingRow key={`${f.detectorId}-${f.start}`} finding={f} />
+            <FindingRow key={`${f.detectorId}-${f.start}-${f.match}`} finding={f} />
           ))}
+
+          {allowBypass && promptText.length > 0 && (
+            <>
+              <div className="ps-modal-section-label">If you redact, this is what the AI will see</div>
+              <DiffPreview before={promptText} after={redacted} />
+            </>
+          )}
         </div>
         <div className="ps-modal-actions">
-          <button
-            type="button"
-            className="ps-btn"
-            onClick={() => resolveSendDecision('cancel')}
-          >
+          <button type="button" className="ps-btn" onClick={() => resolveSendDecision('cancel')}>
             Go back
           </button>
           {allowBypass && (
@@ -216,7 +277,11 @@ export function Widget() {
   return (
     <div className="ps-root" data-promptshield-root>
       {state.pendingFindings !== null && (
-        <SendWarningModal findings={state.pendingFindings} mode={state.mode} />
+        <SendWarningModal
+          findings={state.pendingFindings}
+          mode={state.mode}
+          promptText={state.pendingPromptText}
+        />
       )}
 
       {state.toast?.kind === 'redact' && <Toast count={state.toast.count} />}
@@ -242,3 +307,4 @@ export function Widget() {
     </div>
   );
 }
+
