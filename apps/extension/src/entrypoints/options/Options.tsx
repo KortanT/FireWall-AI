@@ -402,9 +402,22 @@ function AboutSection() {
       <div className="opt-actions">
         <button
           type="button"
+          className="opt-btn opt-btn-primary"
+          onClick={() => {
+            void browser.tabs.create({ url: browser.runtime.getURL('/onboarding.html') });
+          }}
+        >
+          Re-run onboarding
+        </button>
+        <button
+          type="button"
           className="opt-btn"
           onClick={() => {
-            if (confirm('Reset all settings to defaults? Allowlist and custom patterns will be cleared.')) {
+            if (
+              confirm(
+                'Reset all settings to defaults? Allowlist and custom patterns will be cleared.',
+              )
+            ) {
               void saveSettings(DEFAULT_SETTINGS);
             }
           }}

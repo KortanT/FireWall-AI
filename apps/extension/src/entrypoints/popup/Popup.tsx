@@ -57,6 +57,15 @@ export function Popup() {
         >
           Open settings →
         </a>
+        <a
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            browser.tabs.create({ url: browser.runtime.getURL('/onboarding.html') });
+          }}
+        >
+          Onboarding tour →
+        </a>
       </footer>
     </div>
   );
