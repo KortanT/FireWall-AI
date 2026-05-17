@@ -1,6 +1,18 @@
-import { redactText, scanText, type Finding } from '@promptshield/detectors';
+import {
+  allDetectors,
+  redactText,
+  scanText,
+  type Detector,
+  type Finding,
+} from '@promptshield/detectors';
 import { createRoot } from 'react-dom/client';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
+import {
+  compileCustomPattern,
+  loadSettings,
+  resolveEnabledIds,
+  type Settings,
+} from '../shared/settings';
 import type { SiteAdapter } from './adapters/types';
 import {
   findSendButtonInEvent,
@@ -11,16 +23,16 @@ import {
 } from './dom';
 import { FindingHighlighter } from './highlight';
 import {
-  DEFAULT_MODE,
   flashRedactToast,
   getState,
   onAllowlistChange,
   requestSendDecision,
   setState,
-  type InterventionMode,
 } from './store';
 import { Widget } from './Widget';
 import './widget.css';
+
+const BUILT_IN_IDS: readonly string[] = allDetectors.map((d) => d.id);
 
 /**
  * Build the `main()` function for a content script targeting one site.
@@ -31,25 +43,25 @@ export function makeContentMain(adapter: SiteAdapter) {
     console.info(`[PromptShield/${adapter.name}] content script booted`);
 
     // ---------- Settings sync ----------
-    const initial = await browser.storage.local.get(['mode', 'enabled']);
-    setState({
-      mode: (initial.mode as InterventionMode | undefined) ?? DEFAULT_MODE,
-      enabled: typeof initial.enabled === 'boolean' ? initial.enabled : true,
-    });
+    let settings: Settings = await loadSettings();
+    let enabledIds = resolveEnabledIds(settings, BUILT_IN_IDS);
+    let activeDetectors: Detector[] = buildDetectorPool(settings, enabledIds);
+    let persistedAllowlist = new Set(settings.allowlist);
 
-    const onStorageChange = (
-      changes: Record<string, { newValue?: unknown }>,
+    setState({ mode: settings.mode, enabled: settings.enabled });
+
+    const onStorageChange = async (
+      _changes: Record<string, { newValue?: unknown }>,
       area: string,
     ) => {
       if (area !== 'local') return;
-      const patch: Parameters<typeof setState>[0] = {};
-      if (changes.mode && typeof changes.mode.newValue === 'string') {
-        patch.mode = changes.mode.newValue as InterventionMode;
-      }
-      if (changes.enabled && typeof changes.enabled.newValue === 'boolean') {
-        patch.enabled = changes.enabled.newValue;
-      }
-      if (Object.keys(patch).length > 0) setState(patch);
+      settings = await loadSettings();
+      enabledIds = resolveEnabledIds(settings, BUILT_IN_IDS);
+      activeDetectors = buildDetectorPool(settings, enabledIds);
+      persistedAllowlist = new Set(settings.allowlist);
+      setState({ mode: settings.mode, enabled: settings.enabled });
+      // Re-scan with new settings.
+      if (lastScannedText) runScan(lastScannedText);
     };
     browser.storage.onChanged.addListener(onStorageChange);
 
@@ -81,9 +93,11 @@ export function makeContentMain(adapter: SiteAdapter) {
         highlighter.update([]);
         return;
       }
-      const all = scanText(text);
-      const { allowlist } = getState();
-      const findings = all.filter((f) => !allowlist.has(f.match));
+      const all = scanText(text, { detectors: activeDetectors });
+      const { allowlist: session } = getState();
+      const findings = all.filter(
+        (f) => !session.has(f.match) && !persistedAllowlist.has(f.match),
+      );
       setState({
         findings,
         inputLength: text.length,
@@ -247,4 +261,20 @@ export function makeContentMain(adapter: SiteAdapter) {
       ui.remove();
     });
   };
+}
+
+/**
+ * Build the detector pool that scanText sees: the enabled built-ins plus
+ * any custom user patterns that compile successfully.
+ */
+function buildDetectorPool(
+  settings: Settings,
+  enabledIds: ReadonlySet<string>,
+): Detector[] {
+  const pool: Detector[] = allDetectors.filter((d) => enabledIds.has(d.id));
+  for (const p of settings.customPatterns) {
+    const det = compileCustomPattern(p);
+    if (det) pool.push(det);
+  }
+  return pool;
 }
