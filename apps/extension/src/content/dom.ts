@@ -28,15 +28,34 @@ export function findPromptHost(adapter: SiteAdapter): PromptHost | null {
   return null;
 }
 
-/** Heuristic ancestor selectors that usually wrap a chat composer. */
-const COMPOSER_CONTAINER_SELECTORS = [
-  'form',
-  'div[class*="composer" i]',
-  'div[class*="chat-input" i]',
-  'div[class*="ChatInput" i]',
-  'div[class*="prompt" i]',
-  'div[class*="input-container" i]',
-] as const;
+/** True for both `disabled` and `aria-disabled="true"`. */
+function isDisabledLike(el: Element): boolean {
+  if ((el as HTMLButtonElement).disabled) return true;
+  if (el.getAttribute('aria-disabled') === 'true') return true;
+  return false;
+}
+
+/**
+ * Walk up from `from` looking for an ancestor that also contains `to`.
+ * Returns true if such an ancestor exists within `maxDepth` levels and
+ * before we hit body / documentElement. This bounds the search so we don't
+ * treat every button on the page as related to the prompt input.
+ */
+function sharesAncestorWithin(
+  from: Element,
+  to: Element,
+  maxDepth: number,
+): boolean {
+  let ancestor: Element | null = from.parentElement;
+  for (let i = 0; i < maxDepth && ancestor; i++) {
+    if (ancestor === document.body || ancestor === document.documentElement) {
+      return false;
+    }
+    if (ancestor.contains(to)) return true;
+    ancestor = ancestor.parentElement;
+  }
+  return false;
+}
 
 /**
  * Identify whether `target` is a send-button-like click.
@@ -46,9 +65,10 @@ const COMPOSER_CONTAINER_SELECTORS = [
  *
  * Detection layers, in order:
  *   1. Adapter-supplied selectors  (highest precision)
- *   2. Generic fallback            — any enabled <button> / [role="button"]
- *      inside the same form/composer container as the prompt input. This
- *      catches sites whose buttons don't match our static selectors.
+ *   2. Common-ancestor fallback    — any enabled <button> / [role="button"]
+ *      sharing an ancestor within 8 levels of the prompt input. This catches
+ *      sites whose buttons don't match our static selectors (DeepSeek uses
+ *      compiled hash class names + <div role="button"> with aria-disabled).
  */
 export function findSendButtonInEvent(
   target: EventTarget | null,
@@ -60,22 +80,18 @@ export function findSendButtonInEvent(
   // Layer 1: explicit adapter selectors.
   for (const sel of adapter.sendButtonSelectors) {
     const hit = target.closest<HTMLElement>(sel);
-    if (hit) return hit;
+    if (hit && !isDisabledLike(hit)) return hit;
   }
 
-  // Layer 2: form-scoped fallback.
+  // Layer 2: common-ancestor fallback.
   if (!host) return null;
   const button = target.closest<HTMLElement>('button, [role="button"]');
   if (!button) return null;
-  if ((button as HTMLButtonElement).disabled) return null;
+  if (isDisabledLike(button)) return null;
   if (button === host.input || host.input.contains(button)) return null;
   if (host.input.contains(target)) return null;
-
-  for (const sel of COMPOSER_CONTAINER_SELECTORS) {
-    const container = host.input.closest(sel);
-    if (container && container.contains(button)) return button;
-  }
-  return null;
+  if (!sharesAncestorWithin(button, host.input, 8)) return null;
+  return button;
 }
 
 export function isSendButtonEvent(

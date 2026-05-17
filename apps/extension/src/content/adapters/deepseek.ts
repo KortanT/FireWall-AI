@@ -14,6 +14,10 @@ export const deepseekAdapter: SiteAdapter = {
     'textarea',
   ],
   sendButtonSelectors: [
+    // DeepSeek's actual send button is a div[role="button"] with this class.
+    // Compiled hash classes (e.g. `_52c986b`) change between builds; the
+    // semantic `ds-icon-button` class has been stable.
+    'div[role="button"].ds-icon-button',
     'button[aria-label*="Send" i]',
     'div[role="button"][aria-label*="Send" i]',
     'form button[type="submit"]',
