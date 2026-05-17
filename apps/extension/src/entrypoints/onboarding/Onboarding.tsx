@@ -397,7 +397,7 @@ function SensitivityStep({ value, onChange, onBack, onNext }: SensitivityStepPro
           active={value === 'low'}
           onSelect={() => onChange('low')}
           title="Low"
-          subtitle={`${count.low} detectors · catastrophic leaks only`}
+          subtitle={`${count.low} detectors`}
           body="Live API keys, AWS access keys, private keys. Almost zero false positives."
           chips={sample.low}
           tone="cool"
@@ -408,7 +408,7 @@ function SensitivityStep({ value, onChange, onBack, onNext }: SensitivityStepPro
           active={value === 'medium'}
           onSelect={() => onChange('medium')}
           title="Medium"
-          subtitle={`${count.medium} detectors · recommended`}
+          subtitle={`${count.medium} detectors`}
           body="Secrets plus checksum-validated PII like cards and IBANs. Best balance."
           chips={sample.medium}
           tone="brand"
@@ -420,7 +420,7 @@ function SensitivityStep({ value, onChange, onBack, onNext }: SensitivityStepPro
           active={value === 'high'}
           onSelect={() => onChange('high')}
           title="High"
-          subtitle={`${count.high} detectors · maximum coverage`}
+          subtitle={`${count.high} detectors`}
           body="Everything — including looser heuristic detectors like phone numbers."
           chips={sample.high}
           tone="warm"
@@ -462,7 +462,7 @@ function ModeStep({ value, onChange, onBack, onFinish, busy }: ModeStepProps) {
           active={value === 'warn'}
           onSelect={() => onChange('warn')}
           title="Warn"
-          subtitle="Recommended"
+          subtitle="Confirm each time"
           body="Show a dialog with three choices: cancel, redact, or send as-is."
           preview={<ModalPreview mode="warn" />}
           tone="brand"

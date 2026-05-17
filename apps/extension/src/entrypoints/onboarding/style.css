@@ -385,9 +385,7 @@ code {
 .onb-option.active {
   border-color: var(--accent);
   background: linear-gradient(180deg, rgba(79, 140, 255, 0.08), rgba(79, 140, 255, 0.02));
-  box-shadow:
-    0 0 0 1px var(--accent),
-    0 12px 28px rgba(79, 140, 255, 0.15);
+  box-shadow: 0 12px 28px rgba(79, 140, 255, 0.15);
 }
 
 .onb-option-head {
