@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import type { SiteAdapter } from './adapters/types';
 import {
-  isSendButtonEvent,
+  findSendButtonInEvent,
   observePromptHost,
   readText,
   replaceText,
@@ -133,11 +133,10 @@ export function makeContentMain(adapter: SiteAdapter) {
 
     let lastHost: PromptHost | null = null;
 
-    const replaySend = () => {
-      const host = lastHost;
-      if (!host) return;
-      let btn = host.sendButton;
-      if (!btn || btn.disabled || !btn.isConnected) {
+    const resolveKeyboardSendButton = (): HTMLElement | null => {
+      if (!lastHost) return null;
+      let btn: HTMLElement | null = lastHost.sendButton;
+      if (!btn || (btn as HTMLButtonElement).disabled || !btn.isConnected) {
         for (const sel of adapter.sendButtonSelectors) {
           const candidate = document.querySelector<HTMLButtonElement>(sel);
           if (candidate && !candidate.disabled) {
@@ -146,18 +145,20 @@ export function makeContentMain(adapter: SiteAdapter) {
           }
         }
       }
-      btn?.click();
+      return btn;
     };
 
     const onDocClick = (e: MouseEvent) => {
-      if (!isSendButtonEvent(e.target, adapter)) return;
       if (!lastHost) return;
-      void interceptSend(e, lastHost, replaySend);
+      const button = findSendButtonInEvent(e.target, adapter, lastHost);
+      if (!button) return;
+      void interceptSend(e, lastHost, () => button.click());
     };
 
     const onDocPointerDown = (e: PointerEvent) => {
-      if (!isSendButtonEvent(e.target, adapter)) return;
       if (!lastHost) return;
+      const button = findSendButtonInEvent(e.target, adapter, lastHost);
+      if (!button) return;
       const text = readText(lastHost.input, adapter);
       if (scanText(text).length === 0) return;
       if (bypassNextSubmit) return;
@@ -169,7 +170,10 @@ export function makeContentMain(adapter: SiteAdapter) {
       if (!lastHost) return;
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
       if (!lastHost.input.contains(e.target as Node) && e.target !== lastHost.input) return;
-      void interceptSend(e, lastHost, replaySend);
+      void interceptSend(e, lastHost, () => {
+        const btn = resolveKeyboardSendButton();
+        btn?.click();
+      });
     };
 
     document.addEventListener('click', onDocClick, { capture: true });
