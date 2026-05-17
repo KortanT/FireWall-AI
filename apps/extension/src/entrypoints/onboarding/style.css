@@ -136,7 +136,10 @@ code {
 
 .onb-stage {
   padding: 32px 36px 4px;
-  min-height: 460px;
+  min-height: 560px;
+  position: relative;
+  will-change: transform, opacity;
+  transform: translateZ(0); /* force GPU layer to avoid subpixel shifts */
 }
 .onb-stage-forward {
   animation: onb-slide-in-right 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -145,24 +148,30 @@ code {
   animation: onb-slide-in-left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Sections inside the stage always fill its width so animation transforms
+   never push the layout sideways. */
+.onb-section {
+  width: 100%;
+}
+
 @keyframes onb-slide-in-right {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translate3d(16px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 @keyframes onb-slide-in-left {
   from {
     opacity: 0;
-    transform: translateX(-16px);
+    transform: translate3d(-16px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -218,7 +227,9 @@ code {
     inset 0 0 0 1px rgba(79, 140, 255, 0.3),
     0 24px 60px rgba(79, 140, 255, 0.28),
     0 8px 16px rgba(0, 0, 0, 0.3);
-  animation: onb-float 4s ease-in-out infinite;
+  animation: onb-float 5s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
 }
 .onb-hero h1 {
   font-size: 32px;
@@ -232,10 +243,10 @@ code {
 
 @keyframes onb-float {
   0%, 100% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translate3d(0, -3px, 0);
   }
 }
 
@@ -706,6 +717,7 @@ code {
   justify-content: flex-end;
   align-items: center;
   padding: 8px 0 20px;
+  min-height: 56px; /* prevents row collapse when there's no .onb-hint */
 }
 .onb-hint {
   margin-right: auto;

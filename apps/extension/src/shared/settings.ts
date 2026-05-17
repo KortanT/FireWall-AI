@@ -94,6 +94,7 @@ const UNIVERSAL_SECRETS = [
   // Comms / commerce
   'secret.slack-token',
   'secret.telegram-bot',
+  'secret.discord-webhook',
   'secret.sendgrid',
   'secret.mailgun-key',
   'secret.mailchimp-key',
@@ -102,7 +103,11 @@ const UNIVERSAL_SECRETS = [
   'secret.shopify-token',
   'secret.square-token',
 ];
-const UNIVERSAL_CRYPTO = ['crypto.private-key', 'crypto.ethereum-private-key'];
+const UNIVERSAL_CRYPTO = [
+  'crypto.private-key',
+  'crypto.ssh-private-key',
+  'crypto.ethereum-private-key',
+];
 const UNIVERSAL_PII = ['pii.email', 'pii.credit-card', 'pii.iban'];
 
 /**

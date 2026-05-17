@@ -1,5 +1,6 @@
 import { ethereumPrivateKeyDetector } from './crypto/ethereum-key';
 import { privateKeyDetector } from './crypto/privatekey';
+import { sshKeyDetector } from './crypto/ssh-key';
 import { aadhaarDetector } from './pii/aadhaar';
 import { cnIdDetector } from './pii/cn-id';
 import { codiceFiscaleDetector } from './pii/codice-fiscale';
@@ -30,6 +31,7 @@ import { atlassianTokenDetector } from './secrets/atlassian';
 import { awsAccessKeyDetector } from './secrets/aws';
 import { datadogDetector } from './secrets/datadog';
 import { digitalOceanDetector } from './secrets/digitalocean';
+import { discordWebhookDetector } from './secrets/discord-webhook';
 import { githubTokenDetector } from './secrets/github';
 import { gitlabTokenDetector } from './secrets/gitlab';
 import { googleApiKeyDetector } from './secrets/google';
@@ -89,6 +91,7 @@ export const allDetectors: readonly Detector[] = Object.freeze([
   // ---- Secrets: comms / commerce ----
   slackTokenDetector,
   telegramBotDetector,
+  discordWebhookDetector,
   sendgridDetector,
   mailgunKeyDetector,
   mailchimpKeyDetector,
@@ -102,6 +105,7 @@ export const allDetectors: readonly Detector[] = Object.freeze([
 
   // ---- Crypto material ----
   privateKeyDetector,
+  sshKeyDetector,
   ethereumPrivateKeyDetector,
 
   // ---- PII: universal (checksum-validated) ----

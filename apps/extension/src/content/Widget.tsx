@@ -10,6 +10,8 @@ import {
   type ShieldState,
 } from './store';
 
+// ---------- Icons ----------
+
 function ShieldIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -53,6 +55,17 @@ function CloseIcon({ size = 14 }: { size?: number }) {
   );
 }
 
+function LockIcon({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="4" y="11" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M8 11V7a4 4 0 1 1 8 0v4" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+// ---------- Helpers ----------
+
 function maskPreview(text: string): string {
   if (text.length <= 8) return '•'.repeat(text.length);
   return `${text.slice(0, 3)}${'•'.repeat(Math.min(8, text.length - 6))}${text.slice(-3)}`;
@@ -61,17 +74,19 @@ function maskPreview(text: string): string {
 function statusLabel(state: ShieldState): string {
   switch (state.status) {
     case 'idle':
-      return 'PromptShield · Ready';
+      return 'Ready';
     case 'scanning':
       return 'Scanning…';
     case 'clean':
-      return 'PromptShield · Clean';
+      return 'Clean';
     case 'findings':
-      return `${state.findings.length} issue${state.findings.length === 1 ? '' : 's'} found`;
+      return `${state.findings.length} issue${state.findings.length === 1 ? '' : 's'}`;
     case 'blocked':
-      return 'Send blocked';
+      return 'Blocked';
   }
 }
+
+// ---------- Subcomponents ----------
 
 function FindingRow({
   finding,
@@ -88,6 +103,7 @@ function FindingRow({
           {maskPreview(finding.match)}
         </span>
       </div>
+      <span className={`ps-sev-pill ps-sev-${finding.severity}`}>{finding.severity}</span>
       {showIgnore && (
         <button
           type="button"
@@ -115,9 +131,14 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
   return (
     <div className="ps-panel" role="dialog" aria-label="PromptShield findings">
       <div className="ps-panel-header">
-        <div className="ps-panel-title">
-          <ShieldIcon />
-          <span>PromptShield</span>
+        <div className="ps-brand">
+          <div className="ps-brand-logo">
+            <ShieldIcon size={18} />
+          </div>
+          <div className="ps-brand-text">
+            <div className="ps-brand-name">PromptShield</div>
+            <div className="ps-brand-sub">Privacy firewall · {state.mode}</div>
+          </div>
         </div>
         <button
           type="button"
@@ -128,22 +149,24 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
           <CloseIcon />
         </button>
       </div>
+
       <div className="ps-panel-body">
         {state.findings.length === 0 ? (
           <div className="ps-empty">
             <div className="ps-empty-icon">
-              <ShieldIcon size={22} />
+              <ShieldIcon size={26} />
             </div>
             <div className="ps-empty-title">Looks clean</div>
             <div className="ps-empty-sub">
-              No secrets or PII detected in your prompt. Keep going.
+              No secrets or PII detected. Keep typing — we're watching.
             </div>
           </div>
         ) : (
           Object.entries(grouped).map(([category, items]) => (
             <div key={category} className="ps-category">
               <div className="ps-category-label">
-                {category} · {items.length}
+                <span>{category}</span>
+                <span className="ps-category-count">{items.length}</span>
               </div>
               {items.map((f) => (
                 <FindingRow key={`${f.detectorId}-${f.start}-${f.match}`} finding={f} />
@@ -152,7 +175,9 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
           ))
         )}
       </div>
+
       <div className="ps-panel-footer">
+        <LockIcon size={11} />
         <span>100% local · no data leaves your browser</span>
       </div>
     </div>
@@ -189,8 +214,8 @@ function SendWarningModal({ findings, mode, promptText }: ModalProps) {
   const allowBypass = mode !== 'block';
   const subline =
     mode === 'block'
-      ? 'Block mode is on. Remove the listed items or ignore them individually to send.'
-      : `PromptShield found ${findings.length} item${findings.length === 1 ? '' : 's'} that the AI provider will see if you continue.`;
+      ? 'Block mode is on. Remove or ignore the listed items to send.'
+      : `PromptShield found ${findings.length} item${findings.length === 1 ? '' : 's'} the AI provider will see if you continue.`;
 
   const redacted = redactText(promptText, findings);
 
@@ -215,19 +240,21 @@ function SendWarningModal({ findings, mode, promptText }: ModalProps) {
             <p className="ps-modal-sub">{subline}</p>
           </div>
         </div>
+
         <div className="ps-modal-body">
-          <div className="ps-modal-section-label">Detected</div>
+          <div className="ps-modal-section-label">Detected · {findings.length}</div>
           {findings.map((f) => (
             <FindingRow key={`${f.detectorId}-${f.start}-${f.match}`} finding={f} />
           ))}
 
           {allowBypass && promptText.length > 0 && (
             <>
-              <div className="ps-modal-section-label">If you redact, this is what the AI will see</div>
+              <div className="ps-modal-section-label">If you redact, this is what the AI sees</div>
               <DiffPreview before={promptText} after={redacted} />
             </>
           )}
         </div>
+
         <div className="ps-modal-actions">
           <button type="button" className="ps-btn" onClick={() => resolveSendDecision('cancel')}>
             Go back
@@ -262,7 +289,7 @@ function Toast({ count }: { count: number }) {
     <div className="ps-toast" role="status" aria-live="polite">
       <ShieldIcon size={14} />
       <span>
-        Redacted {count} item{count === 1 ? '' : 's'} before sending.
+        Redacted {count} item{count === 1 ? '' : 's'} before sending
       </span>
     </div>
   );
@@ -297,7 +324,9 @@ export function Widget() {
         title={`PromptShield · mode: ${state.mode}`}
       >
         <span className="ps-dot" />
-        <ShieldIcon />
+        <div className="ps-badge-icon">
+          <ShieldIcon size={13} />
+        </div>
         <span className="ps-badge-label">{statusLabel(state)}</span>
         <span className="ps-mode-pill">{state.mode}</span>
         {state.findings.length > 0 && (
@@ -307,4 +336,3 @@ export function Widget() {
     </div>
   );
 }
-
