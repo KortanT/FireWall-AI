@@ -52,6 +52,16 @@ export const NATIONAL_ID_DETECTORS: Record<string, { id: string; label: string }
   IN: { id: 'pii.aadhaar-in', label: 'Indian Aadhaar' },
   CA: { id: 'pii.sin-ca', label: 'Canadian SIN' },
   AU: { id: 'pii.tfn-au', label: 'Australian TFN' },
+  CN: { id: 'pii.cn-id', label: 'Chinese Resident ID' },
+  JP: { id: 'pii.jp-mynumber', label: 'Japanese My Number' },
+  KR: { id: 'pii.kr-rrn', label: 'Korean RRN' },
+  MX: { id: 'pii.mx-curp', label: 'Mexican CURP' },
+  NL: { id: 'pii.nl-bsn', label: 'Dutch BSN' },
+  PL: { id: 'pii.pl-pesel', label: 'Polish PESEL' },
+  SE: { id: 'pii.se-personnummer', label: 'Swedish Personnummer' },
+  ZA: { id: 'pii.za-id', label: 'South African ID' },
+  SG: { id: 'pii.sg-nric', label: 'Singapore NRIC/FIN' },
+  HK: { id: 'pii.hk-hkid', label: 'Hong Kong HKID' },
 };
 
 const ALL_NATIONAL_ID_IDS = Object.values(NATIONAL_ID_DETECTORS).map((d) => d.id);
@@ -60,19 +70,37 @@ const ALL_NATIONAL_ID_IDS = Object.values(NATIONAL_ID_DETECTORS).map((d) => d.id
  * Universal (country-agnostic) detector ids that every preset includes.
  */
 const UNIVERSAL_SECRETS = [
+  // AI providers
   'secret.openai-api-key',
   'secret.anthropic-api-key',
-  'secret.github-token',
-  'secret.aws-access-key',
-  'secret.stripe-key',
   'secret.google-api-key',
-  'secret.slack-token',
-  'secret.twilio',
-  'secret.sendgrid',
+  'secret.replicate-token',
+  // Source-control / dev platforms
+  'secret.github-token',
+  'secret.gitlab-token',
+  'secret.atlassian-token',
+  'secret.linear-key',
+  'secret.notion-token',
+  'secret.sourcegraph-token',
+  'secret.postman-key',
+  // Cloud infra / DevOps
+  'secret.aws-access-key',
   'secret.digitalocean',
+  'secret.vault-token',
+  'secret.datadog',
+  'secret.sentry-dsn',
   'secret.npm-token',
   'secret.pypi-token',
-  'secret.datadog',
+  // Comms / commerce
+  'secret.slack-token',
+  'secret.telegram-bot',
+  'secret.sendgrid',
+  'secret.mailgun-key',
+  'secret.mailchimp-key',
+  'secret.twilio',
+  'secret.stripe-key',
+  'secret.shopify-token',
+  'secret.square-token',
 ];
 const UNIVERSAL_CRYPTO = ['crypto.private-key', 'crypto.ethereum-private-key'];
 const UNIVERSAL_PII = ['pii.email', 'pii.credit-card', 'pii.iban'];
@@ -134,27 +162,69 @@ export function detectUserCountry(): string | null {
  * without a region tag) or unavailable.
  */
 const TIMEZONE_TO_COUNTRY: Record<string, string> = {
+  // TR
   'Europe/Istanbul': 'TR',
+  // US
   'America/New_York': 'US',
   'America/Chicago': 'US',
   'America/Denver': 'US',
   'America/Los_Angeles': 'US',
+  'America/Anchorage': 'US',
+  'Pacific/Honolulu': 'US',
+  // BR
   'America/Sao_Paulo': 'BR',
   'America/Recife': 'BR',
   'America/Fortaleza': 'BR',
+  'America/Manaus': 'BR',
+  // FR
   'Europe/Paris': 'FR',
+  // GB
   'Europe/London': 'GB',
+  // ES
   'Europe/Madrid': 'ES',
+  // IT
   'Europe/Rome': 'IT',
+  // DE
   'Europe/Berlin': 'DE',
+  // IN
   'Asia/Kolkata': 'IN',
   'Asia/Calcutta': 'IN',
+  // CA
   'America/Toronto': 'CA',
   'America/Vancouver': 'CA',
+  'America/Montreal': 'CA',
+  'America/Edmonton': 'CA',
+  'America/Halifax': 'CA',
+  // AU
   'Australia/Sydney': 'AU',
   'Australia/Melbourne': 'AU',
   'Australia/Brisbane': 'AU',
   'Australia/Perth': 'AU',
+  'Australia/Adelaide': 'AU',
+  // CN
+  'Asia/Shanghai': 'CN',
+  'Asia/Chongqing': 'CN',
+  'Asia/Urumqi': 'CN',
+  // JP
+  'Asia/Tokyo': 'JP',
+  // KR
+  'Asia/Seoul': 'KR',
+  // MX
+  'America/Mexico_City': 'MX',
+  'America/Tijuana': 'MX',
+  'America/Cancun': 'MX',
+  // NL
+  'Europe/Amsterdam': 'NL',
+  // PL
+  'Europe/Warsaw': 'PL',
+  // SE
+  'Europe/Stockholm': 'SE',
+  // ZA
+  'Africa/Johannesburg': 'ZA',
+  // SG
+  'Asia/Singapore': 'SG',
+  // HK
+  'Asia/Hong_Kong': 'HK',
 };
 
 /**
