@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import {
   getState,
-  resolveSendConfirmation,
+  resolveSendDecision,
   setState,
   subscribe,
+  type InterventionMode,
   type ShieldState,
 } from './store';
 
@@ -124,12 +125,23 @@ function Panel({ state, onClose }: { state: ShieldState; onClose: () => void }) 
   );
 }
 
-function SendWarningModal({ findings }: { findings: ShieldState['findings'] }) {
+interface ModalProps {
+  findings: ShieldState['findings'];
+  mode: InterventionMode;
+}
+
+function SendWarningModal({ findings, mode }: ModalProps) {
+  const allowBypass = mode !== 'block';
+  const subline =
+    mode === 'block'
+      ? 'Block mode is on, so this prompt cannot be sent until the listed items are removed.'
+      : `PromptShield found ${findings.length} item${findings.length === 1 ? '' : 's'} that the AI provider will see if you continue.`;
+
   return (
     <div
       className="ps-modal-backdrop"
       role="presentation"
-      onClick={() => resolveSendConfirmation(false)}
+      onClick={() => resolveSendDecision('cancel')}
     >
       <div
         className="ps-modal"
@@ -143,10 +155,7 @@ function SendWarningModal({ findings }: { findings: ShieldState['findings'] }) {
           </div>
           <div>
             <h2>Sensitive data detected</h2>
-            <p className="ps-modal-sub">
-              PromptShield found {findings.length} item{findings.length === 1 ? '' : 's'} in your
-              prompt that the AI provider will see if you continue.
-            </p>
+            <p className="ps-modal-sub">{subline}</p>
           </div>
         </div>
         <div className="ps-modal-body">
@@ -158,30 +167,59 @@ function SendWarningModal({ findings }: { findings: ShieldState['findings'] }) {
           <button
             type="button"
             className="ps-btn"
-            onClick={() => resolveSendConfirmation(false)}
+            onClick={() => resolveSendDecision('cancel')}
           >
-            Cancel · go back
+            Go back
           </button>
-          <button
-            type="button"
-            className="ps-btn ps-btn-danger"
-            onClick={() => resolveSendConfirmation(true)}
-          >
-            Send anyway
-          </button>
+          {allowBypass && (
+            <button
+              type="button"
+              className="ps-btn ps-btn-primary"
+              onClick={() => resolveSendDecision('redact')}
+              title="Replace sensitive items with [REDACTED:…] placeholders, then send."
+            >
+              Redact &amp; send
+            </button>
+          )}
+          {allowBypass && (
+            <button
+              type="button"
+              className="ps-btn ps-btn-danger"
+              onClick={() => resolveSendDecision('send-as-is')}
+            >
+              Send as-is
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
+function Toast({ count }: { count: number }) {
+  return (
+    <div className="ps-toast" role="status" aria-live="polite">
+      <ShieldIcon size={14} />
+      <span>
+        Redacted {count} item{count === 1 ? '' : 's'} before sending.
+      </span>
+    </div>
+  );
+}
+
 export function Widget() {
   const state = useSyncExternalStore(subscribe, getState, getState);
+  if (!state.enabled) return null;
+
   const expanded = !state.collapsed && (state.status === 'findings' || state.status === 'clean');
 
   return (
     <div className="ps-root" data-promptshield-root>
-      {state.pendingFindings !== null && <SendWarningModal findings={state.pendingFindings} />}
+      {state.pendingFindings !== null && (
+        <SendWarningModal findings={state.pendingFindings} mode={state.mode} />
+      )}
+
+      {state.toast?.kind === 'redact' && <Toast count={state.toast.count} />}
 
       {expanded && <Panel state={state} onClose={() => setState({ collapsed: true })} />}
 
@@ -189,12 +227,14 @@ export function Widget() {
         type="button"
         className="ps-badge"
         data-status={state.status}
+        data-mode={state.mode}
         onClick={() => setState({ collapsed: !state.collapsed })}
-        title="Click to toggle PromptShield panel"
+        title={`PromptShield · mode: ${state.mode}`}
       >
         <span className="ps-dot" />
         <ShieldIcon />
         <span className="ps-badge-label">{statusLabel(state)}</span>
+        <span className="ps-mode-pill">{state.mode}</span>
         {state.findings.length > 0 && (
           <span className="ps-badge-count">{state.findings.length}</span>
         )}

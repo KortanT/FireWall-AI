@@ -280,6 +280,54 @@
   background: #ff7575;
 }
 
+.ps-btn-primary {
+  border-color: transparent;
+  background: #4f8cff;
+  color: #001633;
+  font-weight: 600;
+}
+.ps-btn-primary:hover {
+  background: #6c9eff;
+}
+
+.ps-mode-pill {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1c2030;
+  color: #b8bfd1;
+  margin-left: 2px;
+}
+
+.ps-badge[data-mode='block'] .ps-mode-pill {
+  background: rgba(255, 93, 93, 0.18);
+  color: #ff8d8d;
+}
+.ps-badge[data-mode='redact'] .ps-mode-pill {
+  background: rgba(79, 140, 255, 0.18);
+  color: #8db4ff;
+}
+
+.ps-toast {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #0f1115;
+  border: 1px solid #1e4d3a;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #b6f0d0;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  animation: ps-slide-up 0.18s ease-out;
+}
+
 @keyframes ps-pulse {
   0%,
   100% {
