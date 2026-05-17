@@ -1,0 +1,26 @@
+{
+  "name": "promptshield",
+  "version": "0.0.1",
+  "private": true,
+  "description": "AI Privacy Firewall — a browser extension that detects and redacts sensitive data before it reaches AI chatbots. 100% local, open source.",
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@11.1.2",
+  "scripts": {
+    "dev": "pnpm --filter @promptshield/extension dev",
+    "dev:firefox": "pnpm --filter @promptshield/extension dev:firefox",
+    "build": "pnpm -r build",
+    "build:extension": "pnpm --filter @promptshield/extension build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "typescript": "^5.6.3"
+  }
+}
