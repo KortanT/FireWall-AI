@@ -16,6 +16,7 @@ export default defineConfig({
       'https://claude.ai/*',
       'https://gemini.google.com/*',
       'https://www.perplexity.ai/*',
+      'https://perplexity.ai/*',
       'https://copilot.microsoft.com/*',
       'https://chat.deepseek.com/*',
     ],
