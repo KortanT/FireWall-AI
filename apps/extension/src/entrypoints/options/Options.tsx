@@ -2,7 +2,11 @@ import { allDetectors } from '@promptshield/detectors';
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
+  detectUserCountry,
+  listNationalIdDetectorIds,
   loadSettings,
+  NATIONAL_ID_DETECTORS,
+  nationalIdDetectorForCountry,
   resolveEnabledIds,
   saveSettings,
   SENSITIVITY_PRESETS,
@@ -63,6 +67,7 @@ export function Options() {
 
       <GeneralSection settings={settings} update={update} />
       <DetectorsSection settings={settings} update={update} />
+      <NationalIdsSection settings={settings} update={update} />
       <AllowlistSection settings={settings} update={update} />
       <CustomPatternsSection settings={settings} update={update} />
       <SitesSection />
@@ -131,40 +136,32 @@ function GeneralSection({ settings, update }: SectionProps) {
 }
 
 function DetectorsSection({ settings, update }: SectionProps) {
+  const nationalIds = useMemo(() => new Set(listNationalIdDetectorIds()), []);
+
+  const universalDetectors = useMemo(
+    () => allDetectors.filter((d) => !nationalIds.has(d.id)),
+    [nationalIds],
+  );
+
   const enabledIds = useMemo(
-    () =>
-      resolveEnabledIds(
-        settings,
-        allDetectors.map((d) => d.id),
-      ),
-    [settings],
+    () => resolveEnabledIds(settings, universalDetectors.map((d) => d.id)),
+    [settings, universalDetectors],
   );
 
   const grouped = useMemo(() => {
     const groups: Record<string, typeof allDetectors[number][]> = {};
-    for (const d of allDetectors) {
+    for (const d of universalDetectors) {
       (groups[d.category] ??= []).push(d);
     }
     return groups;
-  }, []);
-
-  const toggleDetector = (id: string, on: boolean) => {
-    const presetHas = SENSITIVITY_PRESETS[settings.sensitivity].has(id);
-    const next = { ...settings.detectorIds };
-    if (on === presetHas) {
-      delete next[id];
-    } else {
-      next[id] = on;
-    }
-    update({ detectorIds: next });
-  };
+  }, [universalDetectors]);
 
   return (
     <section className="opt-section">
       <h2>Detectors</h2>
       <p className="opt-section-help">
-        Toggles override the preset for individual detectors. Disabled detectors are skipped
-        entirely.
+        Universal detectors that run regardless of locale. Toggles override the preset for
+        individual detectors. National IDs are managed in the next section.
       </p>
 
       {Object.entries(grouped).map(([category, items]) => (
@@ -179,12 +176,99 @@ function DetectorsSection({ settings, update }: SectionProps) {
                   <div className="opt-detector-id">{d.id}</div>
                 </div>
                 <span className={`opt-pill opt-pill-${d.severity}`}>{d.severity}</span>
-                <Switch checked={isOn} onChange={(v) => toggleDetector(d.id, v)} />
+                <Switch
+                  checked={isOn}
+                  onChange={(v) => toggleDetectorOverride(settings, d.id, v, update)}
+                />
               </div>
             );
           })}
         </div>
       ))}
+    </section>
+  );
+}
+
+function toggleDetectorOverride(
+  settings: Settings,
+  id: string,
+  on: boolean,
+  update: (patch: Partial<Settings>) => void,
+) {
+  const presetHas = SENSITIVITY_PRESETS[settings.sensitivity].has(id);
+  const next = { ...settings.detectorIds };
+  if (on === presetHas) delete next[id];
+  else next[id] = on;
+  update({ detectorIds: next });
+}
+
+function NationalIdsSection({ settings, update }: SectionProps) {
+  const detectedCountry = useMemo(() => detectUserCountry(), []);
+  const autoEnabledId = useMemo(
+    () => nationalIdDetectorForCountry(detectedCountry),
+    [detectedCountry],
+  );
+
+  const rows = useMemo(() => {
+    const entries = Object.entries(NATIONAL_ID_DETECTORS).map(([country, info]) => {
+      const detector = allDetectors.find((d) => d.id === info.id);
+      return { country, label: info.label, id: info.id, detector };
+    });
+    // Auto-enabled first.
+    entries.sort((a, b) => {
+      if (a.id === autoEnabledId) return -1;
+      if (b.id === autoEnabledId) return 1;
+      return a.label.localeCompare(b.label);
+    });
+    return entries;
+  }, [autoEnabledId]);
+
+  const isOn = (id: string): boolean => {
+    const explicit = settings.detectorIds[id];
+    if (typeof explicit === 'boolean') return explicit;
+    return id === autoEnabledId;
+  };
+
+  return (
+    <section className="opt-section">
+      <h2>National IDs</h2>
+      <p className="opt-section-help">
+        Per-country national identifiers. By default we only enable the one for your detected
+        locale ({detectedCountry ?? 'not detected'}) so a German user doesn't get hit with TC
+        Kimlik findings (and vice versa). Toggle on any others you want PromptShield to watch
+        for.
+      </p>
+
+      {rows.map(({ country, label, id, detector }) => {
+        const on = isOn(id);
+        const auto = id === autoEnabledId;
+        return (
+          <div key={id} className="opt-detector-row">
+            <div className="opt-detector-meta">
+              <div className="opt-detector-name">
+                {label}{' '}
+                <span className="opt-country">{country}</span>
+                {auto && <span className="opt-pill opt-pill-auto">Auto · your locale</span>}
+              </div>
+              <div className="opt-detector-id">{id}</div>
+            </div>
+            {detector && (
+              <span className={`opt-pill opt-pill-${detector.severity}`}>{detector.severity}</span>
+            )}
+            <Switch
+              checked={on}
+              onChange={(v) => {
+                const next = { ...settings.detectorIds };
+                // Explicit override; we never "auto-resolve" to true again
+                // if the user explicitly turns it off.
+                if (v === (id === autoEnabledId)) delete next[id];
+                else next[id] = v;
+                update({ detectorIds: next });
+              }}
+            />
+          </div>
+        );
+      })}
     </section>
   );
 }

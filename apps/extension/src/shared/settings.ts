@@ -37,56 +37,134 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /**
+ * Country-coded national-ID detector ids. The first segment after `pii.`
+ * is the family; the suffix is the ISO-3166-1 alpha-2 country code.
+ */
+export const NATIONAL_ID_DETECTORS: Record<string, { id: string; label: string }> = {
+  TR: { id: 'pii.tc-kimlik', label: 'TC Kimlik No' },
+  US: { id: 'pii.ssn', label: 'US SSN' },
+  BR: { id: 'pii.cpf-br', label: 'Brazilian CPF' },
+  FR: { id: 'pii.nir-fr', label: 'French NIR' },
+  GB: { id: 'pii.nino-uk', label: 'UK NINO' },
+  ES: { id: 'pii.dni-es', label: 'Spanish DNI/NIE' },
+  IT: { id: 'pii.codice-fiscale-it', label: 'Italian Codice Fiscale' },
+  DE: { id: 'pii.steuer-id-de', label: 'German Steuer-ID' },
+  IN: { id: 'pii.aadhaar-in', label: 'Indian Aadhaar' },
+  CA: { id: 'pii.sin-ca', label: 'Canadian SIN' },
+  AU: { id: 'pii.tfn-au', label: 'Australian TFN' },
+};
+
+const ALL_NATIONAL_ID_IDS = Object.values(NATIONAL_ID_DETECTORS).map((d) => d.id);
+
+/**
+ * Universal (country-agnostic) detector ids that every preset includes.
+ */
+const UNIVERSAL_SECRETS = [
+  'secret.openai-api-key',
+  'secret.anthropic-api-key',
+  'secret.github-token',
+  'secret.aws-access-key',
+  'secret.stripe-key',
+  'secret.google-api-key',
+  'secret.slack-token',
+  'secret.twilio',
+  'secret.sendgrid',
+  'secret.digitalocean',
+  'secret.npm-token',
+  'secret.pypi-token',
+  'secret.datadog',
+];
+const UNIVERSAL_CRYPTO = ['crypto.private-key', 'crypto.ethereum-private-key'];
+const UNIVERSAL_PII = ['pii.email', 'pii.credit-card', 'pii.iban'];
+
+/**
  * Sensitivity presets — pick the right tradeoff between noise and coverage.
+ * National IDs are NOT included; they're added in via the locale supplement
+ * so a German user doesn't see TC Kimlik findings and vice-versa.
+ *
  *  - low:    only the most catastrophic leaks (live secrets, private keys)
- *  - medium: low + common PII with checksum validation
- *  - high:   everything, including looser heuristic detectors
+ *  - medium: low + universal PII + JWT
+ *  - high:   everything except phone (still added if user is high)
  */
 export const SENSITIVITY_PRESETS: Record<Sensitivity, ReadonlySet<string>> = {
-  low: new Set<string>([
-    'secret.openai-api-key',
-    'secret.anthropic-api-key',
-    'secret.github-token',
-    'secret.aws-access-key',
-    'secret.stripe-key',
-    'secret.google-api-key',
-    'secret.slack-token',
-    'crypto.private-key',
-  ]),
+  low: new Set<string>([...UNIVERSAL_SECRETS, ...UNIVERSAL_CRYPTO]),
   medium: new Set<string>([
-    'secret.openai-api-key',
-    'secret.anthropic-api-key',
-    'secret.github-token',
-    'secret.aws-access-key',
-    'secret.stripe-key',
-    'secret.google-api-key',
-    'secret.slack-token',
+    ...UNIVERSAL_SECRETS,
     'secret.jwt',
-    'crypto.private-key',
-    'pii.email',
-    'pii.credit-card',
-    'pii.iban',
-    'pii.ssn',
-    'pii.tc-kimlik',
+    ...UNIVERSAL_CRYPTO,
+    ...UNIVERSAL_PII,
   ]),
   high: new Set<string>([
-    'secret.openai-api-key',
-    'secret.anthropic-api-key',
-    'secret.github-token',
-    'secret.aws-access-key',
-    'secret.stripe-key',
-    'secret.google-api-key',
-    'secret.slack-token',
+    ...UNIVERSAL_SECRETS,
     'secret.jwt',
-    'crypto.private-key',
-    'pii.email',
+    ...UNIVERSAL_CRYPTO,
+    ...UNIVERSAL_PII,
     'pii.phone',
-    'pii.credit-card',
-    'pii.iban',
-    'pii.ssn',
-    'pii.tc-kimlik',
   ]),
 };
+
+/**
+ * Detect the user's country from browser locale and timezone.
+ * Returns an ISO-3166-1 alpha-2 country code, or null when no signal is
+ * confident enough.
+ */
+export function detectUserCountry(): string | null {
+  // 1. navigator.language returns "en-US", "tr-TR", etc.
+  if (typeof navigator !== 'undefined') {
+    const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+    for (const lang of langs) {
+      const match = /-([A-Z]{2})\b/i.exec(lang);
+      if (match) return match[1]!.toUpperCase();
+    }
+  }
+  // 2. Timezone heuristic: Europe/Istanbul → TR, America/New_York → US, etc.
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const country = TIMEZONE_TO_COUNTRY[tz];
+    if (country) return country;
+  } catch {
+    // Intl not available
+  }
+  return null;
+}
+
+/**
+ * Minimal timezone → country map covering the locales for which we have
+ * national-ID detectors. Used when navigator.language is generic ("en"
+ * without a region tag) or unavailable.
+ */
+const TIMEZONE_TO_COUNTRY: Record<string, string> = {
+  'Europe/Istanbul': 'TR',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Sao_Paulo': 'BR',
+  'America/Recife': 'BR',
+  'America/Fortaleza': 'BR',
+  'Europe/Paris': 'FR',
+  'Europe/London': 'GB',
+  'Europe/Madrid': 'ES',
+  'Europe/Rome': 'IT',
+  'Europe/Berlin': 'DE',
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+  'Australia/Sydney': 'AU',
+  'Australia/Melbourne': 'AU',
+  'Australia/Brisbane': 'AU',
+  'Australia/Perth': 'AU',
+};
+
+/**
+ * Look up the detector id for the user's country, if any.
+ * Returns null when we don't have a detector for that country.
+ */
+export function nationalIdDetectorForCountry(country: string | null): string | null {
+  if (!country) return null;
+  return NATIONAL_ID_DETECTORS[country]?.id ?? null;
+}
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>;
 
@@ -100,24 +178,38 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
 }
 
 /**
- * Resolve the effective set of enabled detector IDs by combining the
- * sensitivity preset with per-detector overrides.
+ * Resolve the effective set of enabled detector IDs by combining:
+ *   1. The active sensitivity preset (universal detectors).
+ *   2. The user's locale's national-ID detector (auto-detected).
+ *   3. Per-detector overrides from settings (explicit wins over preset).
  */
 export function resolveEnabledIds(
   settings: Settings,
   allKnownIds: readonly string[],
 ): ReadonlySet<string> {
   const preset = SENSITIVITY_PRESETS[settings.sensitivity];
+  const localeId = nationalIdDetectorForCountry(detectUserCountry());
+
   const enabled = new Set<string>();
   for (const id of allKnownIds) {
     const explicit = settings.detectorIds[id];
     if (typeof explicit === 'boolean') {
       if (explicit) enabled.add(id);
-    } else if (preset.has(id)) {
-      enabled.add(id);
+      continue;
     }
+    if (preset.has(id)) {
+      enabled.add(id);
+      continue;
+    }
+    // National IDs are off by default, except the one for the user's locale.
+    if (id === localeId) enabled.add(id);
   }
   return enabled;
+}
+
+/** List of all known national-ID detector ids — used by the options page. */
+export function listNationalIdDetectorIds(): string[] {
+  return [...ALL_NATIONAL_ID_IDS];
 }
 
 /**

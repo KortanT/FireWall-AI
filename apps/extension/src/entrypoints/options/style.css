@@ -232,6 +232,26 @@ code {
   background: rgba(79, 140, 255, 0.14);
   color: #8db4ff;
 }
+.opt-pill-auto {
+  background: rgba(61, 220, 151, 0.14);
+  color: #6cead6;
+  margin-left: 6px;
+}
+
+.opt-country {
+  display: inline-block;
+  font-family:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: #1c2030;
+  color: var(--muted);
+  vertical-align: 2px;
+}
 
 /* Inputs */
 .opt-input {
